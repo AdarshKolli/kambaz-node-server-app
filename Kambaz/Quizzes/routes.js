@@ -1,124 +1,113 @@
-import QuizzesDao from "./dao.js";
+import * as dao from "./dao.js";
 
-export default function QuizzesRoutes(app, db) {
-  const dao = QuizzesDao(db);
+export default function QuizzesRoutes(app) {
+  const quizzesDao = dao.default();
 
-  // Get all quizzes for a course
-  app.get("/api/courses/:courseId/quizzes", (req, res) => {
+  // Get quizzes for a course
+  app.get("/api/courses/:courseId/quizzes", async (req, res) => {
     const { courseId } = req.params;
-    const quizzes = dao.findQuizzesForCourse(courseId);
+    const quizzes = await quizzesDao.findQuizzesForCourse(courseId);
     res.json(quizzes);
   });
 
-  // Get single quiz
-  app.get("/api/quizzes/:quizId", (req, res) => {
-    const { quizId } = req.params;
-    const quiz = dao.findQuizById(quizId);
-    res.json(quiz);
-  });
-
-  // Create quiz
-  app.post("/api/courses/:courseId/quizzes", (req, res) => {
+  // Create a quiz
+  app.post("/api/courses/:courseId/quizzes", async (req, res) => {
     const { courseId } = req.params;
-    const quiz = {
-      ...req.body,
-      course: courseId,
-    };
-    const newQuiz = dao.createQuiz(quiz);
+    const quiz = { ...req.body, course: courseId, published: false };
+    const newQuiz = await quizzesDao.createQuiz(quiz);
     res.json(newQuiz);
   });
 
-  // Update quiz
-  app.put("/api/quizzes/:quizId", (req, res) => {
+  // Get a specific quiz
+  app.get("/api/quizzes/:quizId", async (req, res) => {
     const { quizId } = req.params;
-    const status = dao.updateQuiz(quizId, req.body);
-    res.json(status);
-  });
-
-  // Delete quiz
-  app.delete("/api/quizzes/:quizId", (req, res) => {
-    const { quizId } = req.params;
-    dao.deleteQuiz(quizId);
-    res.sendStatus(200);
-  });
-
-  // Publish/Unpublish quiz
-  app.put("/api/quizzes/:quizId/publish", (req, res) => {
-    const { quizId } = req.params;
-    const quiz = dao.publishQuiz(quizId);
+    const quiz = await quizzesDao.findQuizById(quizId);
     res.json(quiz);
   });
 
-  // Get questions for quiz
-  app.get("/api/quizzes/:quizId/questions", (req, res) => {
+  // Update a quiz
+  app.put("/api/quizzes/:quizId", async (req, res) => {
     const { quizId } = req.params;
-    const questions = dao.findQuestionsForQuiz(quizId);
-    res.json(questions);
-  });
-
-  // Create question
-  app.post("/api/quizzes/:quizId/questions", (req, res) => {
-    const { quizId } = req.params;
-    const question = {
-      ...req.body,
-      quiz: quizId,
-    };
-    const newQuestion = dao.createQuestion(question);
-    res.json(newQuestion);
-  });
-
-  // Update question
-  app.put("/api/questions/:questionId", (req, res) => {
-    const { questionId } = req.params;
-    const status = dao.updateQuestion(questionId, req.body);
+    const status = await quizzesDao.updateQuiz(quizId, req.body);
     res.json(status);
   });
 
-  // Delete question
-  app.delete("/api/questions/:questionId", (req, res) => {
-    const { questionId } = req.params;
-    dao.deleteQuestion(questionId);
-    res.sendStatus(200);
+  // Delete a quiz
+  app.delete("/api/quizzes/:quizId", async (req, res) => {
+    const { quizId } = req.params;
+    await quizzesDao.deleteQuiz(quizId);
+    res.sendStatus(204);
   });
 
-  // Get attempts for quiz
-  app.get("/api/quizzes/:quizId/attempts", (req, res) => {
+  // Publish/Unpublish a quiz
+  app.put("/api/quizzes/:quizId/publish", async (req, res) => {
+    const { quizId } = req.params;
+    const quiz = await quizzesDao.publishQuiz(quizId);
+    res.json(quiz);
+  });
+
+  // Questions routes
+  app.get("/api/quizzes/:quizId/questions", async (req, res) => {
+    const { quizId } = req.params;
+    const questions = await quizzesDao.findQuestionsForQuiz(quizId);
+    res.json(questions);
+  });
+
+  app.post("/api/quizzes/:quizId/questions", async (req, res) => {
+    const { quizId } = req.params;
+    const question = { ...req.body, quiz: quizId };
+    const newQuestion = await quizzesDao.createQuestion(question);
+    res.json(newQuestion);
+  });
+
+  app.put("/api/questions/:questionId", async (req, res) => {
+    const { questionId } = req.params;
+    const status = await quizzesDao.updateQuestion(questionId, req.body);
+    res.json(status);
+  });
+
+  app.delete("/api/questions/:questionId", async (req, res) => {
+    const { questionId } = req.params;
+    await quizzesDao.deleteQuestion(questionId);
+    res.sendStatus(204);
+  });
+
+  // Quiz Attempts routes
+  app.get("/api/quizzes/:quizId/attempts", async (req, res) => {
     const { quizId } = req.params;
     const currentUser = req.session["currentUser"];
     if (!currentUser) {
       res.sendStatus(401);
       return;
     }
-    const attempts = dao.findAttemptsForQuiz(quizId, currentUser._id);
+    const attempts = await quizzesDao.findAttemptsForQuiz(quizId, currentUser._id);
     res.json(attempts);
   });
 
-  // Submit quiz attempt
-  app.post("/api/quizzes/:quizId/attempts", (req, res) => {
+  app.post("/api/quizzes/:quizId/attempts", async (req, res) => {
     const { quizId } = req.params;
     const currentUser = req.session["currentUser"];
     if (!currentUser) {
       res.sendStatus(401);
       return;
     }
-    const attempt = {
-      ...req.body,
-      quiz: quizId,
-      user: currentUser._id,
-    };
-    const newAttempt = dao.createAttempt(attempt);
+    const attempt = { ...req.body, quiz: quizId, user: currentUser._id };
+    const newAttempt = await quizzesDao.createAttempt(attempt);
     res.json(newAttempt);
   });
 
-  // Get latest attempt
-  app.get("/api/quizzes/:quizId/attempts/latest", (req, res) => {
+  app.get("/api/quizzes/:quizId/attempts/latest", async (req, res) => {
     const { quizId } = req.params;
     const currentUser = req.session["currentUser"];
     if (!currentUser) {
       res.sendStatus(401);
       return;
     }
-    const attempt = dao.findLatestAttempt(quizId, currentUser._id);
-    res.json(attempt);
+    const attempt = await quizzesDao.findLatestAttempt(quizId, currentUser._id);
+    if (attempt) {
+      res.json(attempt);
+    } else {
+      res.sendStatus(404);
+    }
   });
 }

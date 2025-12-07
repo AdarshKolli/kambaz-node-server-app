@@ -1,90 +1,58 @@
-export default function QuizzesDao(db) {
+import { QuizModel, QuestionModel, AttemptModel } from "./model.js";
+
+export default function QuizzesDao() {
   // Quizzes CRUD
-  function findQuizzesForCourse(courseId) {
-    return db.quizzes.filter((quiz) => quiz.course === courseId);
-  }
+  const findQuizzesForCourse = (courseId) => QuizModel.find({ course: courseId });
 
-  function createQuiz(quiz) {
-    const newQuiz = { 
-      ...quiz, 
-      _id: new Date().getTime().toString(),
-      published: false 
-    };
-    db.quizzes = [...db.quizzes, newQuiz];
-    return newQuiz;
-  }
+  const createQuiz = (quiz) => {
+    delete quiz._id;
+    return QuizModel.create(quiz);
+  };
 
-  function deleteQuiz(quizId) {
-    db.quizzes = db.quizzes.filter((quiz) => quiz._id !== quizId);
-    // Also delete associated questions
-    db.questions = db.questions.filter((q) => q.quiz !== quizId);
-    // Also delete associated attempts
-    db.quizAttempts = db.quizAttempts.filter((a) => a.quiz !== quizId);
-  }
+  const deleteQuiz = async (quizId) => {
+    await QuizModel.deleteOne({ _id: quizId });
+    await QuestionModel.deleteMany({ quiz: quizId });
+    await AttemptModel.deleteMany({ quiz: quizId });
+  };
 
-  function updateQuiz(quizId, quizUpdates) {
-    const quiz = db.quizzes.find((quiz) => quiz._id === quizId);
-    Object.assign(quiz, quizUpdates);
-    return quiz;
-  }
+  const updateQuiz = (quizId, quizUpdates) => 
+    QuizModel.updateOne({ _id: quizId }, { $set: quizUpdates });
 
-  function findQuizById(quizId) {
-    return db.quizzes.find((quiz) => quiz._id === quizId);
-  }
+  const findQuizById = (quizId) => QuizModel.findById(quizId);
 
-  function publishQuiz(quizId) {
-    const quiz = db.quizzes.find((quiz) => quiz._id === quizId);
+  const publishQuiz = async (quizId) => {
+    const quiz = await QuizModel.findById(quizId);
     quiz.published = !quiz.published;
+    await quiz.save();
     return quiz;
-  }
+  };
 
   // Questions CRUD
-  function findQuestionsForQuiz(quizId) {
-    return db.questions.filter((q) => q.quiz === quizId);
-  }
+  const findQuestionsForQuiz = (quizId) => QuestionModel.find({ quiz: quizId });
 
-  function createQuestion(question) {
-    const newQuestion = { 
-      ...question, 
-      _id: new Date().getTime().toString() 
-    };
-    db.questions = [...db.questions, newQuestion];
-    return newQuestion;
-  }
+  const createQuestion = (question) => {
+    delete question._id;
+    return QuestionModel.create(question);
+  };
 
-  function deleteQuestion(questionId) {
-    db.questions = db.questions.filter((q) => q._id !== questionId);
-  }
+  const deleteQuestion = (questionId) => QuestionModel.deleteOne({ _id: questionId });
 
-  function updateQuestion(questionId, questionUpdates) {
-    const question = db.questions.find((q) => q._id === questionId);
-    Object.assign(question, questionUpdates);
-    return question;
-  }
+  const updateQuestion = (questionId, questionUpdates) =>
+    QuestionModel.updateOne({ _id: questionId }, { $set: questionUpdates });
 
   // Quiz Attempts
-  function findAttemptsForQuiz(quizId, userId) {
-    return db.quizAttempts.filter(
-      (attempt) => attempt.quiz === quizId && attempt.user === userId
-    );
-  }
+  const findAttemptsForQuiz = (quizId, userId) =>
+    AttemptModel.find({ quiz: quizId, user: userId });
 
-  function createAttempt(attempt) {
-    const newAttempt = {
-      ...attempt,
-      _id: new Date().getTime().toString(),
-      submittedAt: new Date().toISOString(),
-    };
-    db.quizAttempts = [...db.quizAttempts, newAttempt];
-    return newAttempt;
-  }
+  const createAttempt = (attempt) => {
+    delete attempt._id;
+    return AttemptModel.create(attempt);
+  };
 
-  function findLatestAttempt(quizId, userId) {
-    const attempts = db.quizAttempts.filter(
-      (attempt) => attempt.quiz === quizId && attempt.user === userId
-    );
-    return attempts.sort((a, b) => b.attempt - a.attempt)[0];
-  }
+  const findLatestAttempt = async (quizId, userId) => {
+    const attempts = await AttemptModel.find({ quiz: quizId, user: userId }).sort({ attempt: -1 }).limit(1);
+    return attempts[0];
+  };
 
   return {
     findQuizzesForCourse,
